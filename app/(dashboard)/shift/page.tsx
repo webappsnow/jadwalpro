@@ -36,7 +36,13 @@ function shiftClass(val: string) {
 // Komponen Baris Tabel (Desktop)
 function SortableRow({ row, idx, isAdmin, updateShift, data }: any) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: row.id });
-  const style = { transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 1 : 0, position: 'relative' as const, background: isDragging ? '#f8fafc' : 'transparent' };
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    zIndex: isDragging ? 1 : 0,
+    position: 'relative' as const,
+    background: isDragging ? '#f8fafc' : 'transparent'
+  };
   const color = data.colors[row.brand] || '#e2e8f0';
 
   return (
@@ -68,11 +74,11 @@ function SortableRow({ row, idx, isAdmin, updateShift, data }: any) {
 // Komponen Kartu (Mobile) dengan Touch Sensor
 function SortableCard({ row, idx, isAdmin, updateShift, data }: any) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: row.id });
-  const style = { 
-    transform: CSS.Transform.toString(transform), 
-    transition, 
-    zIndex: isDragging ? 1 : 0, 
-    position: 'relative' as const, 
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    zIndex: isDragging ? 1 : 0,
+    position: 'relative' as const,
     background: isDragging ? '#f8fafc' : 'white',
     opacity: isDragging ? 0.8 : 1,
     boxShadow: isDragging ? '0 10px 30px rgba(0,0,0,0.2)' : ''
@@ -86,18 +92,18 @@ function SortableCard({ row, idx, isAdmin, updateShift, data }: any) {
       <div className="shift-card-header">
         <div className="shift-card-title-wrap">
           {/* Handle Drag */}
-          <span 
-            style={{ 
-              cursor: isAdmin ? 'grab' : 'default', 
-              marginRight: '8px', 
+          <span
+            style={{
+              cursor: isAdmin ? 'grab' : 'default',
+              marginRight: '8px',
               fontSize: '1.2rem',
               padding: '4px 8px',
               backgroundColor: '#f1f5f9',
               borderRadius: '6px',
               color: '#64748b',
-              touchAction: 'none' // KUNCI: Mencegah scroll saat drag
-            }} 
-            {...(isAdmin ? attributes : {})} 
+              touchAction: 'none'
+            }}
+            {...(isAdmin ? attributes : {})}
             {...(isAdmin ? listeners : {})}
           >
             ⠿
@@ -112,7 +118,7 @@ function SortableCard({ row, idx, isAdmin, updateShift, data }: any) {
           const val = row[day as keyof typeof row] as string || '';
           return (
             <div key={day} className="day-cell">
-              <span className="day-label">{HARI_LABELS[day].substring(0,3)}</span>
+              <span className="day-label">{HARI_LABELS[day].substring(0, 3)}</span>
               <span className={`badge-shift ${shiftClass(val)} ${!isAdmin ? 'admin-locked' : ''}`} onClick={() => updateShift(idx, day, val)}>
                 <span className="badge-label">{val || '-'}</span>
               </span>
@@ -128,7 +134,7 @@ export default function ShiftPage() {
   const { data, saveData } = useData();
   const { isAdmin } = useAdmin(data.adminEmails);
   const { show } = useToast();
-  
+
   const [sales, setSales] = useState(data.sales);
   const [isMounted, setIsMounted] = useState(false);
 
@@ -139,14 +145,14 @@ export default function ShiftPage() {
 
   // SENSOR BARU: TouchSensor untuk HP, MouseSensor untuk Desktop
   const sensors = useSensors(
-    useSensor(TouchSensor, { 
-      activationConstraint: { 
-        delay: 150, // Tahan 150ms baru bisa digeser
-        tolerance: 5 // Toleransi gerakan
-      } 
+    useSensor(TouchSensor, {
+      activationConstraint: {
+        delay: 150,
+        tolerance: 5
+      }
     }),
-    useSensor(MouseSensor, { 
-      activationConstraint: { distance: 5 } 
+    useSensor(MouseSensor, {
+      activationConstraint: { distance: 5 }
     }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
@@ -180,7 +186,7 @@ export default function ShiftPage() {
         <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.02em' }}>Jadwal Shift Promotor</h2>
         {isAdmin && <p style={{ color: '#64748b', fontSize: '0.9rem', marginTop: '4px' }}>Geser ikon (⠿) untuk mengubah urutan.</p>}
       </div>
-      
+
       <div className="card-glass" style={{ padding: '0px', overflow: 'hidden' }}>
         {/* Desktop View */}
         <div className="desktop-only">
