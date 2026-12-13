@@ -53,6 +53,14 @@ export async function exportJadwalGambar({
         });
 
       for (const tugas of tugasKeys) {
+        // =========================================================
+        // PERBAIKAN: Lewati General Cleaning khusus untuk gambar
+        // =========================================================
+        if (tugas.toUpperCase().includes('GENERAL CLEANING')) {
+          continue;
+        }
+        // =========================================================
+
         const isGeneral = tugas.includes('GENERAL CLEANING');
         const brandText = isGeneral
           ? 'SEMUA PROMOTOR SHIFT PAGI'
