@@ -92,6 +92,7 @@ export default function HarianPage() {
       activeDay,
       harianData: localHarian as any,
       jadwalBulanIni,
+      allPromotors: data.sales, // 👈 TAMBAHKAN BARIS INI
       format: 'png',
       shareIfPossible: true,
     });

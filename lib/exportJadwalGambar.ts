@@ -8,6 +8,7 @@ interface ExportGambarParams {
   activeDay: string;
   harianData: Record<string, Record<string, Record<string, string[]>>>;
   jadwalBulanIni: { tanggal: Date; sales: any }[];
+  allPromotors: any[]; 
   format: 'png' | 'jpg';
   shareIfPossible?: boolean;
 }
@@ -16,6 +17,7 @@ export async function exportJadwalGambar({
   activeDay,
   harianData,
   jadwalBulanIni,
+  allPromotors = [], 
   format = 'png',
   shareIfPossible = false,
 }: ExportGambarParams): Promise<{ ok: boolean; message: string }> {
@@ -53,18 +55,11 @@ export async function exportJadwalGambar({
         });
 
       for (const tugas of tugasKeys) {
-        // =========================================================
-        // PERBAIKAN: Lewati General Cleaning khusus untuk gambar
-        // =========================================================
         if (tugas.toUpperCase().includes('GENERAL CLEANING')) {
-          continue;
+          continue; 
         }
-        // =========================================================
 
-        const isGeneral = tugas.includes('GENERAL CLEANING');
-        const brandText = isGeneral
-          ? 'SEMUA PROMOTOR SHIFT PAGI'
-          : (tugasMap[tugas] || []).join(', ') || '-';
+        const brandText = (tugasMap[tugas] || []).join(', ') || '-';
         rows.push({
           area: area.toUpperCase(),
           tugas: tugas.toUpperCase(),
@@ -78,7 +73,7 @@ export async function exportJadwalGambar({
       (j) => j.tanggal.toDateString() === hariIni.toDateString()
     );
     const promotorToilet = piketHariIni
-      ? (piketHariIni.sales?.name || '-').toUpperCase()
+      ? (piketHariIni.sales?.name || piketHariIni.sales?.nama || '-').toUpperCase()
       : '-';
 
     rows.push({
@@ -87,6 +82,52 @@ export async function exportJadwalGambar({
       brand: promotorToilet,
     });
 
+    // =========================================================
+    // LOGIKA LIVE TIKTOK YANG LEBIH PINTAR
+    // =========================================================
+    
+    // 1. Fungsi bantuan untuk mengambil nilai dari objek tanpa peduli huruf besar/kecil
+    const getFieldValue = (obj: any, keyName: string) => {
+      if (!obj) return '';
+      const keys = Object.keys(obj);
+      const realKey = keys.find(k => k.toLowerCase() === keyName.toLowerCase());
+      return realKey ? obj[realKey] : '';
+    };
+
+    // 2. Filter promotor berdasarkan shift 'P' atau 'PAGI' dan 'S' atau 'SIANG'
+    const promotorPagi = allPromotors
+      .filter((s: any) => {
+        const val = String(getFieldValue(s, dayKey) || '').toUpperCase();
+        return val === 'P' || val.includes('PAGI');
+      })
+      .map((s: any) => {
+        // Ambil nama, antisipasi jika field-nya 'name', 'nama', atau 'Nama'
+        const nm = getFieldValue(s, 'name') || getFieldValue(s, 'nama') || '';
+        return String(nm).toUpperCase();
+      })
+      .filter(Boolean); // Buang yang namanya kosong
+
+    const promotorSiang = allPromotors
+      .filter((s: any) => {
+        const val = String(getFieldValue(s, dayKey) || '').toUpperCase();
+        return val === 'S' || val.includes('SIANG');
+      })
+      .map((s: any) => {
+        const nm = getFieldValue(s, 'name') || getFieldValue(s, 'nama') || '';
+        return String(nm).toUpperCase();
+      })
+      .filter(Boolean);
+
+    // 3. Susun teks (ambil maksimal 2 orang)
+    const pagiStr = [promotorPagi[0], promotorPagi[1]].filter(Boolean).join(' & ') || '-';
+    const siangStr = [promotorSiang[0], promotorSiang[1]].filter(Boolean).join(' & ') || '-';
+
+    rows.push({ area: 'LIVE TIKTOK', tugas: 'SHIFT PAGI', brand: pagiStr });
+    rows.push({ area: 'LIVE TIKTOK', tugas: 'SHIFT SIANG', brand: siangStr });
+
+    // =========================================================
+    // PROSES CANVAS
+    // =========================================================
     const colWidths = [220, 440, 380];
     const totalWidth = colWidths.reduce((a, b) => a + b, 0);
     const rowHeight = 42;
@@ -100,7 +141,6 @@ export async function exportJadwalGambar({
     if (!ctx) return { ok: false, message: 'Canvas tidak didukung browser' };
 
     ctx.scale(scale, scale);
-
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width / scale, canvas.height / scale);
 
@@ -117,6 +157,8 @@ export async function exportJadwalGambar({
 
         if (r.isHeader) {
           ctx.fillStyle = '#ffff00';
+        } else if (r.area === 'LIVE TIKTOK') {
+          ctx.fillStyle = '#e3f2fd';
         } else {
           ctx.fillStyle = '#ffffff';
         }
@@ -141,7 +183,6 @@ export async function exportJadwalGambar({
           }
           ctx.fillText(displayText, x + w / 2, y + rowHeight / 2 + 1);
         }
-
         x += w;
       });
     });
@@ -152,11 +193,7 @@ export async function exportJadwalGambar({
     const fileName = `Jadwal-${dayKey}-${tglLabel}.${ext}`;
 
     const blob: Blob | null = await new Promise((resolve) => {
-      canvas.toBlob(
-        (b) => resolve(b),
-        mimeType,
-        format === 'jpg' ? 0.95 : undefined
-      );
+      canvas.toBlob((b) => resolve(b), mimeType, format === 'jpg' ? 0.95 : undefined);
     });
 
     if (!blob) return { ok: false, message: 'Gagal membuat gambar' };
@@ -166,7 +203,7 @@ export async function exportJadwalGambar({
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({
           title: `Jadwal Piket (${dayKey.toUpperCase()})`,
-          text: `Jadwal Piket Harian & Toilet - ${NAMA_HARI[hariIni.getDay()]}, ${hariIni.getDate()} ${NAMA_BULAN[hariIni.getMonth()]}`,
+          text: `Jadwal Piket Harian, Toilet & Live TikTok - ${NAMA_HARI[hariIni.getDay()]}, ${hariIni.getDate()} ${NAMA_BULAN[hariIni.getMonth()]}`,
           files: [file],
         });
         return { ok: true, message: `Gambar ${ext.toUpperCase()} berhasil di-share` };
@@ -184,9 +221,7 @@ export async function exportJadwalGambar({
 
     return { ok: true, message: `Gambar ${fileName} berhasil diunduh` };
   } catch (err: any) {
-    if (err?.name === 'AbortError') {
-      return { ok: false, message: 'Share dibatalkan' };
-    }
+    if (err?.name === 'AbortError') return { ok: false, message: 'Share dibatalkan' };
     return { ok: false, message: 'Gagal mengekspor gambar' };
   }
 }

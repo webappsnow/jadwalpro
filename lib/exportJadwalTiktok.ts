@@ -1,128 +1,95 @@
+const NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const NAMA_HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-const NAMA_BULAN = [
-  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
-];
 
 interface ExportTiktokParams {
-  activeDay: string;
-  allPromotors: string[];
-  promotorOff: string[];
+  // Ganti parameternya menjadi jadwalBulanIni
+  jadwalBulanIni: { tanggal: Date; pagi: string[]; siang: string[] }[];
   format: 'png' | 'jpg';
   shareIfPossible?: boolean;
 }
 
 export async function exportJadwalTiktok({
-  activeDay,
-  allPromotors,
-  promotorOff,
+  jadwalBulanIni,
   format = 'png',
   shareIfPossible = false,
 }: ExportTiktokParams): Promise<{ ok: boolean; message: string }> {
   try {
-    const dayKey = activeDay.toLowerCase();
     const hariIni = new Date();
-
-    // Filter promotor yang tersedia (tidak OFF)
-    const promotorTersedia = allPromotors.filter(
-      (p) => !promotorOff.map((o) => o.toUpperCase()).includes(p.toUpperCase())
-    );
-
-    // Bagi menjadi Shift Pagi (2 orang) dan Shift Siang (2 orang)
-    const pagiTiktok = [
-      promotorTersedia[0] ? promotorTersedia[0].toUpperCase() : '-',
-      promotorTersedia[1] ? promotorTersedia[1].toUpperCase() : '-',
-    ];
-    const siangTiktok = [
-      promotorTersedia[2] ? promotorTersedia[2].toUpperCase() : '-',
-      promotorTersedia[3] ? promotorTersedia[3].toUpperCase() : '-',
-    ];
-
-    // Susun Baris Tabel
-    const rows: { shift: string; nama: string; isHeader?: boolean }[] = [
-      { shift: 'SHIFT', nama: 'NAMA PROMOTOR', isHeader: true },
-      { shift: 'PAGI (2 ORANG)', nama: pagiTiktok.join(' & ') },
-      { shift: 'SIANG (2 ORANG)', nama: siangTiktok.join(' & ') },
-    ];
-
-    // Setup Canvas
-    const colWidths = [300, 500]; 
+    
+    // Setup Tabel
+    const colWidths = [100, 120, 220, 220]; // Lebar: Tanggal, Hari, Pagi, Siang
     const totalWidth = colWidths.reduce((a, b) => a + b, 0);
-    const rowHeight = 50;
+    const rowHeight = 40;
     const padding = 20;
     const titleHeight = 60; 
-    
+
     const canvas = document.createElement('canvas');
     const scale = 2;
+    // Tinggi dinamis berdasarkan jumlah tanggal
     canvas.width = (totalWidth + padding * 2) * scale;
-    canvas.height = (rows.length * rowHeight + padding * 2 + titleHeight) * scale;
+    canvas.height = (jadwalBulanIni.length * rowHeight + padding * 2 + titleHeight) * scale;
 
     const ctx = canvas.getContext('2d');
     if (!ctx) return { ok: false, message: 'Canvas tidak didukung browser' };
 
     ctx.scale(scale, scale);
-
-    // Background Utama
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width / scale, canvas.height / scale);
 
     const startX = padding;
     let startY = padding;
 
-    // Gambar Judul
+    // --- JUDUL ---
     ctx.fillStyle = '#000000';
     ctx.font = '700 22px Inter, Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(
-      `JADWAL LIVE TIKTOK - ${NAMA_HARI[hariIni.getDay()].toUpperCase()}`,
+      `JADWAL LIVE TIKTOK - ${NAMA_BULAN[hariIni.getMonth()].toUpperCase()} ${hariIni.getFullYear()}`,
       canvas.width / (2 * scale),
       startY + 20
     );
-    
-    ctx.font = '500 16px Inter, Arial, sans-serif';
-    ctx.fillStyle = '#555555';
-    ctx.fillText(
-      `${hariIni.getDate()} ${NAMA_BULAN[hariIni.getMonth()]} ${hariIni.getFullYear()}`,
-      canvas.width / (2 * scale),
-      startY + 45
-    );
-
     startY += titleHeight;
 
-    // Gambar Tabel
-    rows.forEach((r, rowIdx) => {
+    // --- TABEL ---
+    jadwalBulanIni.forEach((item, rowIdx) => {
       const y = startY + rowIdx * rowHeight;
       let x = startX;
-      const cells = [r.shift, r.nama];
+      
+      const dateStr = `${item.tanggal.getDate()} ${NAMA_BULAN[item.tanggal.getMonth()].slice(0, 3)}`;
+      const dayStr = NAMA_HARI[item.tanggal.getDay()];
+      const pagiStr = item.pagi.join(' & ') || '-';
+      const siangStr = item.siang.join(' & ') || '-';
+      
+      const cells = [dateStr, dayStr, pagiStr, siangStr];
 
       cells.forEach((text, colIdx) => {
         const w = colWidths[colIdx];
 
-        if (r.isHeader) {
-          ctx.fillStyle = '#ffeb3b';
-        } else if (r.shift.includes('PAGI')) {
-          ctx.fillStyle = '#e3f2fd';
-        } else if (r.shift.includes('SIANG')) {
-          ctx.fillStyle = '#fff3e0';
-        } else {
-          ctx.fillStyle = '#ffffff';
+        // Warna background per kolom
+        if (colIdx === 0 || colIdx === 1) {
+          ctx.fillStyle = '#f8fafc'; // Abu-abu terang untuk tanggal/hari
+        } else if (colIdx === 2) {
+          ctx.fillStyle = '#e3f2fd'; // Biru muda untuk Pagi
+        } else if (colIdx === 3) {
+          ctx.fillStyle = '#fff3e0'; // Oranye muda untuk Siang
         }
+        
         ctx.fillRect(x, y, w, rowHeight);
 
-        ctx.strokeStyle = '#000000';
-        ctx.lineWidth = 1.5;
+        // Garis Tabel
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
         ctx.strokeRect(x, y, w, rowHeight);
 
+        // Teks
         if (text) {
-          ctx.fillStyle = '#000000';
-          ctx.font = r.isHeader
-            ? '700 18px Inter, Arial, sans-serif'
-            : '600 18px Inter, Arial, sans-serif';
+          ctx.fillStyle = '#1e293b';
+          ctx.font = '600 14px Inter, Arial, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
 
-          const maxTextWidth = w - 20;
+          const maxTextWidth = w - 16;
           let displayText = text;
           while (ctx.measureText(displayText).width > maxTextWidth && displayText.length > 3) {
             displayText = displayText.slice(0, -4) + '...';
@@ -133,18 +100,13 @@ export async function exportJadwalTiktok({
       });
     });
 
-    // Proses Export / Share
+    // --- EXPORT ---
     const mimeType = format === 'jpg' ? 'image/jpeg' : 'image/png';
     const ext = format === 'jpg' ? 'jpg' : 'png';
-    const tglLabel = `${hariIni.getDate()}-${NAMA_BULAN[hariIni.getMonth()].slice(0, 3)}-${hariIni.getFullYear()}`;
-    const fileName = `Jadwal-LiveTiktok-${dayKey}-${tglLabel}.${ext}`;
+    const fileName = `Jadwal-LiveTiktok-${NAMA_BULAN[hariIni.getMonth()]}-${hariIni.getFullYear()}.${ext}`;
 
     const blob: Blob | null = await new Promise((resolve) => {
-      canvas.toBlob(
-        (b) => resolve(b),
-        mimeType,
-        format === 'jpg' ? 0.95 : undefined
-      );
+      canvas.toBlob((b) => resolve(b), mimeType, format === 'jpg' ? 0.95 : undefined);
     });
 
     if (!blob) return { ok: false, message: 'Gagal membuat gambar' };
@@ -153,11 +115,11 @@ export async function exportJadwalTiktok({
       const file = new File([blob], fileName, { type: mimeType });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({
-          title: `Jadwal Live TikTok (${dayKey.toUpperCase()})`,
-          text: `Jadwal Live TikTok - ${NAMA_HARI[hariIni.getDay()]}, ${hariIni.getDate()} ${NAMA_BULAN[hariIni.getMonth()]}`,
+          title: `Jadwal Live TikTok`,
+          text: `Jadwal Live TikTok - ${NAMA_BULAN[hariIni.getMonth()]} ${hariIni.getFullYear()}`,
           files: [file],
         });
-        return { ok: true, message: `Gambar ${ext.toUpperCase()} berhasil di-share` };
+        return { ok: true, message: `Gambar berhasil di-share` };
       }
     }
 
@@ -172,9 +134,7 @@ export async function exportJadwalTiktok({
 
     return { ok: true, message: `Gambar ${fileName} berhasil diunduh` };
   } catch (err: any) {
-    if (err?.name === 'AbortError') {
-      return { ok: false, message: 'Share dibatalkan' };
-    }
+    if (err?.name === 'AbortError') return { ok: false, message: 'Share dibatalkan' };
     return { ok: false, message: 'Gagal mengekspor gambar' };
   }
 }
